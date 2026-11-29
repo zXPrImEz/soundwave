@@ -111,6 +111,7 @@ export const COMMANDS: Command[] = [
     { id: 'library.add', label: 'Add songs', key: 'KeyA', pad: 'b8' },
     { id: 'library.ready', label: 'Ready up', key: 'KeyR', pad: 'b9' },
     { id: 'library.share', label: 'Share my songs with the server, or stop', key: 'KeyH' },
+    { id: 'library.boards', label: 'Leaderboards (arcade)', key: 'KeyG', pad: 'b10' },
   ]),
   ...cmd('lobby', [
     { id: 'lobby.part', label: 'Next part', pad: 'b3' },

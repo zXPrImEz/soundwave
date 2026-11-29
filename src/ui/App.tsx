@@ -1534,7 +1534,8 @@ export function App() {
   const filled = (run: Run): Run => ({ ...run, results: run.songs.map((song, i) => run.results[i] ?? { song, results: null }) });
   const goHome = () => {
     setSeed(Date.now());
-    setView({ name: 'home' });
+    // An arcade has no main menu: its song list is the menu (src/app/arcade.ts).
+    setView(ARCADE ? { name: 'library' } : { name: 'home' });
   };
   /** Back to the main menu's Online tab (from a screen it opened, or a party that ended). */
   // The identity is loaded as the game starts, so a server played on signs in with it by itself.
@@ -1566,8 +1567,13 @@ export function App() {
 
   const goOnline = useCallback(() => {
     showOnlineTab();
-    setView({ name: 'home' });
+    setView(ARCADE ? { name: 'library' } : { name: 'home' });
   }, []);
+  // An arcade guest, once signed in (a nickname picked, or back with the same browser), goes straight
+  // to the server's songs: the main menu and the Online screen are not theirs to see.
+  useEffect(() => {
+    if (ARCADE && onlineState.account && (view.name === 'home' || view.name === 'party')) setView({ name: 'library' });
+  }, [onlineState.account, view.name]);
   const advance = (run: Run) => {
     if (run.index + 1 < run.songs.length) void playAt(run, run.index + 1);
     else if (run.songs.length > 1) setView({ name: 'summary', run: filled(run) });
@@ -1960,6 +1966,7 @@ export function App() {
           onReady={readyFromLibrary}
           gathering={gathering}
           onBack={view.from === 'party' ? () => setView({ name: 'party' }) : goHome}
+          onBoards={ARCADE ? () => setView({ name: 'boards' }) : undefined}
           onAdd={addSongs}
           actions={songActions}
           server={

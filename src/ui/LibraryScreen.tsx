@@ -12,6 +12,7 @@ import {
   Search,
   Share2,
   Trash2,
+  Trophy,
   Upload,
   Volume2,
   X,
@@ -51,6 +52,8 @@ interface Props {
   onReady(): void;
   onBack(): void;
   onAdd(): void;
+  /** An arcade's song list is its menu: the way to the leaderboards (and there is no going back). */
+  onBoards?(): void;
   /** What a song's menu can do (the same as its detail sheet). */
   actions: SongActions;
   /** Signed in to a server that takes songs: its songs the player lacks, and sharing their own. */
@@ -157,6 +160,7 @@ export function LibraryScreen({
   onDetails,
   onReady,
   onBack,
+  onBoards,
   onAdd,
   actions,
   server,
@@ -309,7 +313,9 @@ export function LibraryScreen({
   useActions([
     selecting
       ? { id: 'back', label: 'Clear selection', icon: X, kbd: 'Escape', sfx: 'back', run: () => setSelected(new Set()) }
-      : { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
+      : onBoards
+        ? { id: 'boards', label: 'Leaderboards', icon: Trophy, ...keysOf('library.boards'), run: onBoards }
+        : { id: 'back', label: 'Back', icon: ArrowLeft, kbd: 'Escape', sfx: 'back', run: onBack },
     ...(server?.canShare
       ? [
           {
