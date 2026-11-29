@@ -541,7 +541,8 @@ export function App() {
     const onServer = server.list.map((x) => x.id);
     const kept = pruneSetlist(
       setlist,
-      new Set([...songs.map((s) => s.id), ...Object.keys(server.held), ...Object.keys(server.coming), ...onServer]),
+      // An arcade plays the server's songs only: songs of this browser's own library leave its setlist.
+      new Set([...(ARCADE ? [] : songs.map((s) => s.id)), ...Object.keys(server.held), ...Object.keys(server.coming), ...onServer]),
     );
     if (kept.length !== setlist.length) setSetlist(kept);
   }, [songs, setlist, setSetlist, server.held, server.coming, server.list, serverWaiting]);
@@ -1953,7 +1954,7 @@ export function App() {
       screen = (
         <LibraryScreen
           forParty={view.name === 'library' && view.from === 'party'}
-          songs={songs}
+          songs={ARCADE ? songs.filter((s) => server.list.some((x) => x.id === s.id)) : songs}
           status={status}
           setlist={setlist}
           scores={scores}
