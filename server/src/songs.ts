@@ -248,6 +248,9 @@ export class Songs {
       throw new Refusal(403, 'This server does not take shared songs. Its owner can turn sharing on.');
     if (body.length > this.config.songMaxMb * MB) throw new Refusal(413, `A shared song can be at most ${this.config.songMaxMb} MB here.`);
     const c = await contentsOf(body);
+    // An arcade's songs are played by guests who never analyze them: without the analysis they have no notes.
+    if (this.config.boardSongsOnly && !c.analysis)
+      throw new Refusal(422, 'This song has no analysis yet. Wait until it is analyzed in your library, then add it again.');
     const id = await hashOf(c.audio);
     // Everything that takes waiting is done first: from here to the insert nothing awaits, so no
     // other upload can come between the quota check and the song taking its place.

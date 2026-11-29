@@ -33,11 +33,11 @@ const api = async <T>(method: string, path: string, body?: unknown, token?: stri
 };
 const signUp = (name: string, extra = {}) => players(server.url).signUp(name, extra);
 
-async function songFile(seed: number) {
+async function songFile(seed: number, analyzed = true) {
   const audio = new Uint8Array(4000).map((_, i) => (i * seed) % 251);
   const file = await writeSoundwave({
     meta: { title: `Song ${seed}`, artist: 'Band', duration: 30, fileName: 'song.mp3' },
-    analysis: { version: 1, data: { tempo: 120 } },
+    analysis: analyzed ? { version: 1, data: { tempo: 120 } } : undefined,
     audio: new Blob([audio], { type: 'audio/mpeg' }),
   });
   return { bytes: new Uint8Array(await file.arrayBuffer()), id: createHash('sha256').update(audio).digest('hex') };
@@ -88,6 +88,8 @@ describe('an arcade server', () => {
     const owner = await signUp('Owner', { invite: server.accounts.ownerCode });
     const song = await songFile(3);
     expect((await api('POST', '/songs', song.bytes, owner.access)).status).toBe(200);
+    // A song not analyzed yet would have no notes for the guests: it is turned away.
+    expect((await api('POST', '/songs', (await songFile(4, false)).bytes, owner.access)).status).toBe(422);
 
     const ana = await signUp('Ana');
     const ben = await signUp('Ben');
