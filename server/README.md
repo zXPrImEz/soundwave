@@ -67,6 +67,8 @@ after a change.
 | `partySongs`     | `SOUNDWAVE_PARTY_SONGS`      | `true`              | Pass a party's songs on to its players: see [A party's songs](#a-partys-songs).         |
 | `partyCacheMb`   | `SOUNDWAVE_PARTY_CACHE_MB`   | `4000`              | The most the party song cache holds, MB.                                                |
 | `partyCacheDays` | `SOUNDWAVE_PARTY_CACHE_DAYS` | `7`                 | How long a party's song is kept after it was last used.                                 |
+| `boardSongsOnly` | `SOUNDWAVE_BOARD_SONGS_ONLY` | `false`             | Only the server's own songs have leaderboards: see [An arcade](#an-arcade).             |
+| `publicBoards`   | `SOUNDWAVE_PUBLIC_BOARDS`    | `false`             | The leaderboards of the server's songs can be read without signing in.                  |
 | (data folder)    | `SOUNDWAVE_DATA`             | `./data`            | Where the database (with the server's signing secret) and its files live. Back this up. |
 
 The modes:
@@ -141,6 +143,22 @@ played by) and takes the score only if it comes out exactly the same: there is n
 cheat to use. Boards are per song, chart (a hash of its notes), part and difficulty, all time and
 this week. Any run on a board can be watched, and players can share runs to the server's replay
 list. The owner and moderators remove cheated runs.
+
+## An arcade
+
+A server can stand behind a website's arcade cabinet: the web game opened (in an iframe or a tab)
+with `?arcade=1&server=<this server's address>&invite=<code>` plays this server's songs and nothing
+else. Its player is a guest who only picks a nickname: no songs of their own (no adding, importing
+or editing), no parties, no signing out or switching servers, no identity backup asked for. The
+page remembers it, so a later visit stays in the arcade; `?arcade=0` leaves it.
+
+For it, keep `songSharing` at `off` (only you and your moderators add songs, on the Admin page) and
+make an invite that never runs out (Admin, Invite, *A community*). With `boardSongsOnly` on, a run
+on any other song is refused, so the boards hold the server's songs only. With `publicBoards` on,
+`GET /public/boards` gives every song's boards, the best ten runs of each (names and numbers only),
+to anyone: the website can show them beside the cabinet, and refresh them when the game, in an
+iframe, posts `{ type: 'soundwave-score', songId, title, score, rank, best }` to the page after a
+run.
 
 ## Profiles
 
@@ -306,6 +324,7 @@ JSON unless said otherwise. A proof is `{ publicKey, nonce, signature }` (see
 | `PUT /songs/:id/copies/:quality`                    | Send a smaller copy for streaming (its sharer, the owner, moderators)               |
 | `POST /songs/:id/report`, `DELETE /songs/:id`       | Report a song; remove it (its uploader, the owner, moderators)                      |
 | `GET /covers/:songId.jpg`                           | A shared song's cover (public with `publicCovers`)                                  |
+| `GET /public/boards?song=…`                         | Every song's boards, best ten each, without signing in (with `publicBoards`)        |
 | `PUT /party/songs/:id`, `GET /party/songs/:id`      | Send one of your party's songs to the server; get it (party players only)           |
 | `GET /mod/…`, `POST /mod/…`                         | Moderation, see above                                                               |
 | `/ws`                                               | The WebSocket: parties and Showdown (see Protocol)                                  |

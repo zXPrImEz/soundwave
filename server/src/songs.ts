@@ -311,6 +311,11 @@ export class Songs {
     return rows.map((r) => this.shared(r));
   }
 
+  /** Whether the song is one of the server's own (whole, or its charts only). */
+  has(id: string): boolean {
+    return !!this.row(id);
+  }
+
   /** Whether the server keeps this song's whole file (its audio too), for a party to fetch. */
   hasFile(id: string): boolean {
     return !!this.row(id)?.audio;

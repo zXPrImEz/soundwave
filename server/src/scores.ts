@@ -16,6 +16,7 @@ import {
   type Board,
   type Difficulty,
   type Part,
+  type PublicLine,
   type RankLine,
   type Run,
   type ScoreSubmission,
@@ -278,6 +279,35 @@ export class Scores {
       at: r.at,
       shared: !!r.shared,
     };
+  }
+
+  /**
+   * The best `limit` runs on each of a song's boards, one per player, with names and numbers only:
+   * what a website may show without anyone signing in (`GET /public/boards`).
+   */
+  publicBoardsOf(song: string, limit = 10): { part: Part; difficulty: Difficulty; players: number; lines: PublicLine[] }[] {
+    const boards = this.boardsOf(song) as { chartId: string; part: Part; difficulty: Difficulty; players: number }[];
+    const top = this.store.db.prepare(
+      `SELECT * FROM (
+         SELECT s.score, s.stars, s.accuracy, s.full_combo, s.at, u.name AS name,
+                ROW_NUMBER() OVER (PARTITION BY s.user ORDER BY s.score DESC, s.at ASC) AS n
+         FROM scores s JOIN users u ON u.id = s.user
+         WHERE s.song_id = ? AND s.chart_id = ? AND s.part = ? AND s.difficulty = ?
+       ) WHERE n = 1 ORDER BY score DESC, at ASC LIMIT ?`,
+    );
+    return boards.map((b) => ({
+      part: b.part,
+      difficulty: b.difficulty,
+      players: b.players,
+      lines: (top.all(song, b.chartId, b.part, b.difficulty, limit) as unknown as LineRow[]).map((r, i) => ({
+        rank: i + 1,
+        name: r.name,
+        score: r.score,
+        stars: r.stars,
+        accuracy: r.accuracy,
+        fullCombo: !!r.full_combo,
+      })),
+    }));
   }
 
   /** The boards a song has on this server (one per chart, part and difficulty). */

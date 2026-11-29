@@ -66,6 +66,10 @@ export interface ServerInfo {
   partySongs: boolean;
   /** This server's own id, which a player's key for it is made from (server/src/identity.ts). */
   id: string;
+  /** Only the server's own songs have leaderboards: runs on other songs are not taken. */
+  boardSongsOnly?: boolean;
+  /** The leaderboards of the server's songs can be read without signing in (`GET /public/boards`). */
+  publicBoards?: boolean;
 }
 
 export type SongSharing = 'off' | 'charts' | 'songs';
@@ -461,6 +465,30 @@ export interface RankLine {
   fullCombo: boolean;
   at: number;
   shared: boolean;
+}
+
+/**
+ * `GET /public/boards` (with `publicBoards` on): the server's songs and the best runs on each of
+ * their boards, readable without signing in, for a website showing the leaderboards beside the game.
+ * Names and numbers only. `?song=<id>` narrows it to one song.
+ */
+export interface PublicBoards {
+  server: string;
+  songs: {
+    id: string;
+    title: string;
+    artist: string;
+    boards: { part: Part; difficulty: Difficulty; players: number; lines: PublicLine[] }[];
+  }[];
+}
+
+export interface PublicLine {
+  rank: number;
+  name: string;
+  score: number;
+  stars: number;
+  accuracy: number;
+  fullCombo: boolean;
 }
 
 /** `GET /boards/:songId/:chartId/:part/:difficulty`: the best run of each player, best first. */

@@ -8,7 +8,15 @@
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { MESSAGE_MAX, MOD_TOPICS, PROTOCOL_VERSION, type ServerInfo, type ServerMessage, type Topic } from '../../src/net/protocol.ts';
+import {
+  MESSAGE_MAX,
+  MOD_TOPICS,
+  PROTOCOL_VERSION,
+  type PublicBoards,
+  type ServerInfo,
+  type ServerMessage,
+  type Topic,
+} from '../../src/net/protocol.ts';
 import { Accounts, Refusal } from './accounts.ts';
 import { proxyHops, type Config } from './config.ts';
 import type { Store, UserRow } from './db.ts';
@@ -158,6 +166,8 @@ export async function startServer(config: Config, store: Store, log: (line: stri
   // players behind one home address all signing in at once must not run out.
   const challengeLimit = new RateLimit(60, 60);
   const writeLimit = new RateLimit(30, 30);
+  // Public boards are read by websites' visitors, not players: generous, but not unlimited.
+  const publicLimit = new RateLimit(60, 60);
   // Signing in with a key and refreshing a sign-in happen once a session and once every quarter of
   // an hour; the limits only stop someone trying many in a row.
   const keyLimit = new RateLimit(30, 30);
@@ -240,7 +250,19 @@ export async function startServer(config: Config, store: Store, log: (line: stri
       publicCovers: config.publicCovers,
       partySongs: config.partySongs,
       id: accounts.identities.serverId,
+      ...(config.boardSongsOnly ? { boardSongsOnly: true } : {}),
+      ...(config.publicBoards ? { publicBoards: true } : {}),
     }),
+    'GET /public/boards': (req, _body, ip): PublicBoards => {
+      if (!config.publicBoards) throw new Refusal(404, 'This server does not show its leaderboards publicly.');
+      if (!publicLimit.take(ip)) throw new Refusal(429, 'Too many requests. Wait a minute.');
+      const only = new URL(req.url ?? '/', 'http://x').searchParams.get('song');
+      const list = songs.list('').filter((s) => !only || s.id === only);
+      return {
+        server: config.name,
+        songs: list.map((s) => ({ id: s.id, title: s.title, artist: s.artist, boards: scores.publicBoardsOf(s.id) })),
+      };
+    },
     'POST /songs': async (req, _body, _ip, _p, raw) => {
       const force = new URL(req.url ?? '/', 'http://x').searchParams.get('force') === '1';
       const shared = await songs.share(me(req), raw, force);
@@ -324,7 +346,10 @@ export async function startServer(config: Config, store: Store, log: (line: stri
       return { avatar: a };
     },
     'POST /scores': async (req, body) => {
-      const taken = await scores.submit(me(req), body);
+      const user = me(req);
+      if (config.boardSongsOnly && !(typeof body.songId === 'string' && songs.has(body.songId)))
+        throw new Refusal(422, 'Only this server’s own songs have leaderboards here.');
+      const taken = await scores.submit(user, body);
       notify(['boards'], typeof body.songId === 'string' ? [body.songId] : []);
       return taken;
     },

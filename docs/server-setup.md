@@ -226,6 +226,10 @@ to want:
 | `SOUNDWAVE_PARTY_SONGS`  | `true`                          | Pass a party's songs on to players who don't have them.                                            |
 | `SOUNDWAVE_WEB_GAME`     | `https://soundwave.niessen.dev` | The web game that invite and recovery links offer.                                                 |
 
+**On a website.** To let visitors of your site play your songs from a link or an embedded game,
+see [An arcade](../server/README.md#an-arcade): `SOUNDWAVE_BOARD_SONGS_ONLY=true` keeps the
+leaderboards to your songs, and `SOUNDWAVE_PUBLIC_BOARDS=true` lets the site show them.
+
 The rest (song size limits, the party song cache, public covers for Discord) is in
 [server/README.md](../server/README.md#settings). Restart the server after changing a setting;
 in Coolify, redeploy.

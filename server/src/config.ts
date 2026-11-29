@@ -51,6 +51,13 @@ export interface Config {
   partyCacheMb: number;
   /** How long a party's song is kept after it was last used, days. */
   partyCacheDays: number;
+  /**
+   * Only the server's own songs have leaderboards: a run on a song the server does not keep is not
+   * taken. For a server whose songs are chosen by its owner (a website's arcade, say).
+   */
+  boardSongsOnly: boolean;
+  /** The leaderboards of the server's songs can be read without signing in, at `GET /public/boards`. */
+  publicBoards: boolean;
 }
 
 const MODES: JoinMode[] = ['public', 'password', 'invite'];
@@ -74,6 +81,8 @@ export const DEFAULTS: Config = {
   partySongs: true,
   partyCacheMb: 4000,
   partyCacheDays: 7,
+  boardSongsOnly: false,
+  publicBoards: false,
 };
 
 /** Reads the settings: defaults, then the file, then the environment. */
@@ -106,6 +115,10 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Part
     ...(env.SOUNDWAVE_PARTY_CACHE_MB ? { partyCacheMb: Number(env.SOUNDWAVE_PARTY_CACHE_MB) } : {}),
     ...(env.SOUNDWAVE_PARTY_CACHE_DAYS ? { partyCacheDays: Number(env.SOUNDWAVE_PARTY_CACHE_DAYS) } : {}),
     ...(env.SOUNDWAVE_TRUST_PROXY ? { trustProxy: proxyHopsOf(env.SOUNDWAVE_TRUST_PROXY) } : {}),
+    ...(env.SOUNDWAVE_BOARD_SONGS_ONLY
+      ? { boardSongsOnly: env.SOUNDWAVE_BOARD_SONGS_ONLY === '1' || env.SOUNDWAVE_BOARD_SONGS_ONLY === 'true' }
+      : {}),
+    ...(env.SOUNDWAVE_PUBLIC_BOARDS ? { publicBoards: env.SOUNDWAVE_PUBLIC_BOARDS === '1' || env.SOUNDWAVE_PUBLIC_BOARDS === 'true' } : {}),
   };
   const c: Config = { ...DEFAULTS, ...fromFile, ...fromEnv, ...overrides, dataDir };
   if (!MODES.includes(c.mode)) throw new Error(`mode must be one of ${MODES.join(', ')}, not "${c.mode}".`);
