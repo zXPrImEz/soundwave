@@ -171,7 +171,7 @@ export function PartyScreen(props: Props) {
   useEffect(() => online.resume(), []);
 
   const party = s.account ? s.party : null;
-  let title = 'Play together';
+  let title = ARCADE ? 'Arcade' : 'Play together';
   let sub: string = s.info?.name ?? 'On a Soundwave server';
   let body: React.ReactNode;
   if (s.status === 'off' || s.status === 'signed-out' || !s.account) {
@@ -233,7 +233,8 @@ export function PartyScreen(props: Props) {
 }
 
 function Waiting({ s, onBack }: { s: OnlineState; onBack(): void }) {
-  useActions([backAction(onBack)]);
+  // An arcade guest has nowhere to go back to: the server's songs are the whole game.
+  useActions(ARCADE ? [] : [backAction(onBack)]);
   const [asking, setAsking] = useState(false);
   const name = s.info?.name ?? s.server?.replace(/^https?:\/\//, '');
   return (
@@ -269,7 +270,7 @@ function Waiting({ s, onBack }: { s: OnlineState; onBack(): void }) {
 /* Connecting and signing in --------------------------------------------------------------- */
 
 function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): void }) {
-  useActions([backAction(onBack)]);
+  useActions(ARCADE ? [] : [backAction(onBack)]);
   const me = useSyncExternalStore(identity.subscribe, identity.snapshot);
   const [address, setAddress] = useState(s.server?.replace(/^https?:\/\//, '') ?? '');
   const [name, setName] = useState(me?.name ?? '');
