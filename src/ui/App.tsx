@@ -2028,7 +2028,15 @@ export function App() {
         />
       );
     } else if (view.name === 'admin') {
-      screen = <AdminScreen setlist={setSongs_} library={songs} settings={settings} onBack={goOnline} />;
+      // Only songs whose analysis is done go to the server: shared without it, they have no notes for anyone.
+      screen = (
+        <AdminScreen
+          setlist={setSongs_}
+          library={songs.filter((s) => canPlay(analysisStatus[s.id]))}
+          settings={settings}
+          onBack={goOnline}
+        />
+      );
     } else if (view.name === 'boards') {
       screen = (
         <BoardsScreen

@@ -415,7 +415,9 @@ function AddSongs({
       {(close) => (
         <div className="window-body srvlib-add">
           <h2 className="display">Add songs</h2>
-          <p className="hint">From your library. Once added, everyone on the server can stream or download them.</p>
+          <p className="hint">
+            From your library, once their analysis is done. Once added, everyone on the server can stream or download them.
+          </p>
           {songs.length === 0 ? (
             <p className="hint">Every song of yours is on the server already.</p>
           ) : (
