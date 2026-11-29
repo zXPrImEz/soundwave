@@ -20,6 +20,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ARCADE } from '../app/arcade';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import { playSfx } from '../audio/sfx';
 import { formatTime, SET_MAX, suggestSets, type SuggestedSet } from '../game/setlist';
@@ -81,13 +82,15 @@ interface Props {
 
 /** The main menu's tabs: playing sets, playing online, making charts, picking the stage, and watching runs again. */
 type Tab = 'play' | 'online' | 'edit' | 'stage' | 'replays';
-const TABS: [Tab, string, LucideIcon][] = [
-  ['play', 'Play', Play],
-  ['online', 'Online', Globe],
-  ['edit', 'Edit', PencilRuler],
-  ['stage', 'Stage', Sparkles],
-  ['replays', 'Replays', Clapperboard],
-];
+const TABS: [Tab, string, LucideIcon][] = (
+  [
+    ['play', 'Play', Play],
+    ['online', 'Online', Globe],
+    ['edit', 'Edit', PencilRuler],
+    ['stage', 'Stage', Sparkles],
+    ['replays', 'Replays', Clapperboard],
+  ] as [Tab, string, LucideIcon][]
+).filter(([id]) => !(ARCADE && id === 'edit')); // an arcade plays its server's songs: none to write charts for
 const tabIndex = (t: Tab) => TABS.findIndex(([id]) => id === t);
 /**
  * The tab the menu was on last, for as long as the game is open: coming back from the editor lands
@@ -185,7 +188,7 @@ export function HomeScreen({
   // Tiles that were here when the screen opened arrive together; one that turns up later (a set
   // that became possible after an import) opens its own space instead of shoving the others aside.
   const opening = useRef<Set<string> | null>(null);
-  opening.current ??= new Set([...sets.map((s) => s.id), ...(empty ? ['add'] : [])]);
+  opening.current ??= new Set([...sets.map((s) => s.id), ...(empty && !ARCADE ? ['add'] : [])]);
   const late = (id: string) => (opening.current!.has(id) ? '' : 'late');
 
   const stage = useStageBrowser({ stages: settings.stage, settings, on: tab === 'stage', onChange: onStages });
@@ -211,7 +214,9 @@ export function HomeScreen({
       ...(tab === 'stage'
         ? stage.actions
         : tab === 'play'
-          ? [{ id: 'add', label: importing ? `Importing ${importing}…` : 'Add songs', icon: Upload, ...keysOf('home.add'), run: onAdd }]
+          ? ARCADE
+            ? []
+            : [{ id: 'add', label: importing ? `Importing ${importing}…` : 'Add songs', icon: Upload, ...keysOf('home.add'), run: onAdd }]
           : tab === 'online'
             ? []
             : tab === 'replays'
@@ -409,7 +414,7 @@ export function HomeScreen({
                     </button>
                   );
                 })}
-                {empty && (
+                {empty && !ARCADE && (
                   <button
                     type="button"
                     className={`tile add ${late('add')}`}

@@ -30,6 +30,7 @@ import { keysOf } from '../input/bindings';
 import { online, parseInvite, parseRecovery } from '../net/client';
 import { REPOSITORY_URL } from '../app/release';
 import { PARTY_MAX, type Role } from '../net/protocol';
+import { ARCADE } from '../app/arcade';
 import { Hint, keyName, useActions, useHints, type Action } from './actions';
 import type { Part } from '../chart/types';
 import { AvatarPortrait } from './AvatarPortrait';
@@ -311,27 +312,33 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
     if (s.error) asked.current = false;
   }, [s.error]);
 
+  // Starting and joining a party, and inviting: none of it in an arcade, where a guest plays alone.
+  const partyActions: Action[] = [
+    {
+      id: 'party-create',
+      label: party ? 'Your party' : 'Start a party',
+      icon: PartyPopper,
+      ...keysOf('party.create'),
+      bar: false,
+      disabled: !party && away,
+      run: start,
+    },
+    {
+      id: 'party-join',
+      label: 'Join a party',
+      icon: UserPlus,
+      ...keysOf('party.join'),
+      bar: false,
+      disabled: away,
+      run: () => (code.trim() ? join() : codeInput.current?.focus()),
+    },
+    { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), run: () => setModal('invite') },
+  ];
+
   useActions(
     [
       ...base,
-      {
-        id: 'party-create',
-        label: party ? 'Your party' : 'Start a party',
-        icon: PartyPopper,
-        ...keysOf('party.create'),
-        bar: false,
-        disabled: !party && away,
-        run: start,
-      },
-      {
-        id: 'party-join',
-        label: 'Join a party',
-        icon: UserPlus,
-        ...keysOf('party.join'),
-        bar: false,
-        disabled: away,
-        run: () => (code.trim() ? join() : codeInput.current?.focus()),
-      },
+      ...(ARCADE ? [] : partyActions),
       {
         id: 'party-account',
         label: 'Your account',
@@ -340,11 +347,9 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
         bar: false,
         run: () => setModal('account'),
       },
-      // Invite and the server's tools stand in the action bar, each with a key and a controller button.
-      { id: 'party-invite', label: 'Invite', icon: Send, ...keysOf('party.invite'), run: () => setModal('invite') },
       { id: 'party-boards', label: 'Leaderboards', icon: Trophy, ...keysOf('party.boards'), bar: false, run: onBoards },
       { id: 'party-avatar', label: 'Your look', icon: Shirt, ...keysOf('party.avatar'), bar: false, run: onAvatar },
-      ...(mod ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), run: onAdmin }] : []),
+      ...(mod && !ARCADE ? [{ id: 'party-admin', label: 'Admin', icon: Gavel, ...keysOf('party.admin'), run: onAdmin }] : []),
     ],
     { passive: !!look },
   );
@@ -374,54 +379,56 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
             or, while the look is edited, the editor. */}
           {look && <LookEditor part={part} settings={settings} onPreview={setLook} onClose={() => setLook(null)} />}
           <div className="online-bento" hidden={!!look}>
-            <div className="tiles party-tiles" data-nav-group="tiles">
-              <button
-                type="button"
-                className={`tile hero ${party ? 'in-party' : ''}`}
-                data-action="party-create"
-                data-autofocus
-                disabled={!party && away}
-                onClick={start}
-              >
-                <span className="mosaic blank" aria-hidden>
-                  <PartyPopper strokeWidth={ICON_STROKE} />
-                </span>
-                <span className="tile-text">
-                  <span className="tile-title">
-                    {party ? 'Your' : 'Start a'}{' '}
-                    <span className="nowrap">
-                      party
-                      <Hint {...keysOf('party.create')} {...hints} />
-                    </span>
+            <div className={`tiles party-tiles ${ARCADE ? 'arcade' : ''}`} data-nav-group="tiles">
+              {!ARCADE && (
+                <button
+                  type="button"
+                  className={`tile hero ${party ? 'in-party' : ''}`}
+                  data-action="party-create"
+                  data-autofocus
+                  disabled={!party && away}
+                  onClick={start}
+                >
+                  <span className="mosaic blank" aria-hidden>
+                    <PartyPopper strokeWidth={ICON_STROKE} />
                   </span>
-                  {party ? (
-                    <>
-                      <span className="display party-code-text">{party.code}</span>
-                      <span className="tile-cap">
-                        {players} {players === 1 ? 'player' : 'players'}
-                        {party.mode ? ` · ${MODES[party.mode].label}` : ' · picking what to play'}
+                  <span className="tile-text">
+                    <span className="tile-title">
+                      {party ? 'Your' : 'Start a'}{' '}
+                      <span className="nowrap">
+                        party
+                        <Hint {...keysOf('party.create')} {...hints} />
                       </span>
-                      <span className="tile-meta">Open the lobby</span>
-                    </>
-                  ) : away ? (
-                    <>
-                      <span className="tile-cap">
-                        The connection to the server is lost. Starting or joining a party waits until it is back.
-                      </span>
-                      <span className="tile-meta">
-                        <WifiOff strokeWidth={ICON_STROKE} aria-hidden /> Trying again…
-                      </span>
-                    </>
-                  ) : (
-                    <>
-                      <span className="tile-cap">Friends join with its code. Then you pick what to play together.</span>
-                      <span className="tile-meta">Versus or Showdown · up to {PARTY_MAX} players</span>
-                    </>
-                  )}
-                </span>
-              </button>
+                    </span>
+                    {party ? (
+                      <>
+                        <span className="display party-code-text">{party.code}</span>
+                        <span className="tile-cap">
+                          {players} {players === 1 ? 'player' : 'players'}
+                          {party.mode ? ` · ${MODES[party.mode].label}` : ' · picking what to play'}
+                        </span>
+                        <span className="tile-meta">Open the lobby</span>
+                      </>
+                    ) : away ? (
+                      <>
+                        <span className="tile-cap">
+                          The connection to the server is lost. Starting or joining a party waits until it is back.
+                        </span>
+                        <span className="tile-meta">
+                          <WifiOff strokeWidth={ICON_STROKE} aria-hidden /> Trying again…
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="tile-cap">Friends join with its code. Then you pick what to play together.</span>
+                        <span className="tile-meta">Versus or Showdown · up to {PARTY_MAX} players</span>
+                      </>
+                    )}
+                  </span>
+                </button>
+              )}
               <div className="tile-stack">
-                {!party && (
+                {!party && !ARCADE && (
                   <form
                     className="tile party-join"
                     style={{ ['--i' as string]: 1 }}
@@ -469,7 +476,15 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
                   </form>
                 )}
                 {more.map(([id, binding, Icon, label, cap, run], i) => (
-                  <button key={id} type="button" className="tile small" data-action={id} style={{ ['--i' as string]: i + 2 }} onClick={run}>
+                  <button
+                    key={id}
+                    type="button"
+                    className="tile small"
+                    data-action={id}
+                    data-autofocus={ARCADE && i === 0 ? true : undefined}
+                    style={{ ['--i' as string]: i + 2 }}
+                    onClick={run}
+                  >
                     <span className="tile-icon" aria-hidden>
                       <Icon strokeWidth={ICON_STROKE} />
                     </span>
@@ -558,13 +573,17 @@ function SignedIn({ settings, onParty, onBoards, onAdmin, base, part }: OnlinePa
                   Save my data
                   <Hint {...keysOf('party.export')} {...hints} />
                 </button>
-                <button type="button" className="btn wide" data-sfx="back" onClick={() => online.signOut()}>
-                  <LogOut strokeWidth={ICON_STROKE} aria-hidden />
-                  Sign out
-                </button>
-                <button type="button" className="btn wide quiet" data-sfx="back" onClick={() => setModal('forget')}>
-                  Forget this server
-                </button>
+                {!ARCADE && (
+                  <>
+                    <button type="button" className="btn wide" data-sfx="back" onClick={() => online.signOut()}>
+                      <LogOut strokeWidth={ICON_STROKE} aria-hidden />
+                      Sign out
+                    </button>
+                    <button type="button" className="btn wide quiet" data-sfx="back" onClick={() => setModal('forget')}>
+                      Forget this server
+                    </button>
+                  </>
+                )}
                 {/* Held, not pressed: a second press of the button above it can never delete the account. */}
                 {s.account!.role !== 'owner' && (
                   <HoldButton

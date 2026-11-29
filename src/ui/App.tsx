@@ -8,6 +8,7 @@ import {
   showScene,
   type JoinRequest,
 } from '../app/discord';
+import { ARCADE } from '../app/arcade';
 import { findStage } from '../game/stages';
 import { setActiveStage } from '../render/stage/showStage';
 import { analysisHold } from '../analysis/hold';
@@ -570,6 +571,10 @@ export function App() {
   /** Adds audio files and .soundwave song files to the library. Resolves to the songs they hold. */
   const importFiles = useCallback(
     async (files: File[]): Promise<SongMeta[]> => {
+      if (ARCADE) {
+        notify.warning('This arcade plays its own songs only.');
+        return [];
+      }
       const usable = files.filter((f) => isSoundwaveFile(f) || isAudioFile(f));
       const skipped = files.length - usable.length;
       if (skipped === 1)
@@ -757,7 +762,7 @@ export function App() {
   // Files dropped anywhere on a menu are imported.
   const [dragging, setDragging] = useState(false);
   const inMenus = view.name !== 'play' && view.name !== 'replay' && view.name !== 'export';
-  const takesDrops = inMenus && view.name !== 'editor';
+  const takesDrops = !ARCADE && inMenus && view.name !== 'editor';
   useEffect(() => {
     if (!takesDrops) return;
     let depth = 0;
@@ -814,6 +819,7 @@ export function App() {
     exportSong: (song) => void exportSong(byId.get(song.id) ?? song),
     editMeta: (song) => setMetaSong(song),
     edit: (song) => {
+      if (ARCADE) return;
       setSheet(null);
       getEngine().stop();
       setView({ name: 'editor', song: byId.get(song.id) ?? song, back: view });
@@ -1147,6 +1153,8 @@ export function App() {
     // A Showdown's runs are shaped by the others' hits: they count in the party, not on the song's boards.
     if (run.party?.mode === 'showdown') return;
     const song = run.songs[run.index];
+    // A server that keeps boards for its own songs only would refuse the run: it is not sent.
+    if (online.snapshot().info?.boardSongsOnly && !serverSongs.snapshot().list.some((s) => s.id === song.id)) return;
     try {
       const r = await online.postScore({
         songId: song.id,
@@ -1163,6 +1171,12 @@ export function App() {
         },
       });
       if (r.best && r.rank) notify.success(`Number ${r.rank} on ${online.snapshot().info?.name ?? 'the server'}’s board for this chart.`);
+      // The website the arcade stands on hears of it, to refresh the leaderboard it shows beside the game.
+      if (ARCADE && window.parent !== window)
+        window.parent.postMessage(
+          { type: 'soundwave-score', songId: song.id, title: song.title, score: results.score, rank: r.rank, best: r.best },
+          '*',
+        );
     } catch (e) {
       notify.error(`Your score did not reach the server: ${(e as Error).message}`);
     }
@@ -1427,7 +1441,7 @@ export function App() {
   const playServerSong = async (song: SharedSong) => {
     try {
       if (setlistRef.current.includes(song.id)) return setSetlist(setlistRef.current.filter((id) => id !== song.id));
-      if (settingsRef.current.serverSongs === 'download') {
+      if (settingsRef.current.serverSongs === 'download' && !ARCADE) {
         const got = await importFiles([await serverSongs.download(song)]);
         if (!got.length) return;
         // It remembers where it came from, so it follows the server's copy from now on.
@@ -1540,7 +1554,7 @@ export function App() {
   const [askBackup, setAskBackup] = useState(false);
   const [backingUp, setBackingUp] = useState(false);
   useEffect(() => {
-    if (!onlineState.account || !me || me.backedUp) return;
+    if (ARCADE || !onlineState.account || !me || me.backedUp) return;
     try {
       if (localStorage.getItem(BACKUP_ASKED) === String(me.created)) return;
       localStorage.setItem(BACKUP_ASKED, String(me.created));
@@ -2083,7 +2097,7 @@ export function App() {
           onExit={canExit() ? () => setExitAsk(true) : undefined}
           update={update.state === 'available' ? update.version : undefined}
           onUpdate={() => setAppCard('update')}
-          onInstallApp={update.state === 'unsupported' ? () => setAppCard('install') : undefined}
+          onInstallApp={update.state === 'unsupported' && !ARCADE ? () => setAppCard('install') : undefined}
           settings={settings}
         />
       );

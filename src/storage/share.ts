@@ -53,7 +53,7 @@ export async function chooseSaveTarget(name: string, kind: SaveKind): Promise<Sa
   const t = TYPES[kind];
   const picker = (window as { showSaveFilePicker?: (o: object) => Promise<FileSystemFileHandle> }).showSaveFilePicker;
   if (picker) {
-    let handle: FileSystemFileHandle;
+    let handle: FileSystemFileHandle | null = null;
     try {
       // The dialog takes only letters and digits after the dot of a file type, and refuses the rest
       // outright ('.soundwave-backup'): such a file is offered under its own name, without a type.
@@ -64,10 +64,14 @@ export async function chooseSaveTarget(name: string, kind: SaveKind): Promise<Sa
       });
     } catch (e) {
       if ((e as DOMException).name === 'AbortError') return null;
-      throw e;
+      // A game embedded on another website may not open the dialog ("Cross origin sub frames aren't
+      // allowed to show a file picker"): it downloads the file instead, as browsers without one do.
+      if ((e as DOMException).name !== 'SecurityError') throw e;
     }
-    const out = await handle.createWritable();
-    return { write: (data) => out.write(data), close: () => out.close(), abort: () => out.abort() };
+    if (handle) {
+      const out = await handle.createWritable();
+      return { write: (data) => out.write(data), close: () => out.close(), abort: () => out.abort() };
+    }
   }
   // Browsers without a save dialog download it once it is complete.
   const parts: Blob[] = [];

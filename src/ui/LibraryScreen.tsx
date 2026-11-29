@@ -17,6 +17,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ARCADE } from '../app/arcade';
 import { isTextField } from '../input/inputMode';
 import { canPlay, type AnalysisStatus } from '../analysis/manager';
 import { PARTS } from '../chart/types';
@@ -358,7 +359,8 @@ export function LibraryScreen({
     },
     { id: 'search', label: 'Search', icon: Search, ...keysOf('library.search'), bar: false, run: () => search.current?.focus() },
     { id: 'sort', label: 'Sort', icon: ArrowUpDown, ...keysOf('library.sort'), bar: false, run: cycleSort },
-    { id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd },
+    // An arcade plays its server's songs only (src/app/arcade.ts).
+    ...(ARCADE ? [] : [{ id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd }]),
     {
       id: 'ready',
       label:
@@ -421,17 +423,19 @@ export function LibraryScreen({
           <ArrowUpDown strokeWidth={ICON_STROKE} aria-hidden />
           <span className="btn-label">{sortLabel}</span>
         </button>
-        <button
-          type="button"
-          className="btn"
-          data-action="add"
-          aria-label={importing ? `Importing ${importing} songs` : 'Add songs'}
-          onClick={onAdd}
-        >
-          <Hint {...keysOf('library.add')} {...hints} />
-          <Upload strokeWidth={ICON_STROKE} aria-hidden />
-          <span className="btn-label">{importing ? `Importing ${importing}…` : 'Add songs'}</span>
-        </button>
+        {!ARCADE && (
+          <button
+            type="button"
+            className="btn"
+            data-action="add"
+            aria-label={importing ? `Importing ${importing} songs` : 'Add songs'}
+            onClick={onAdd}
+          >
+            <Hint {...keysOf('library.add')} {...hints} />
+            <Upload strokeWidth={ICON_STROKE} aria-hidden />
+            <span className="btn-label">{importing ? `Importing ${importing}…` : 'Add songs'}</span>
+          </button>
+        )}
         {server?.canShare && (
           <button
             type="button"
@@ -546,7 +550,7 @@ export function LibraryScreen({
               </button>
             </li>
           )}
-          {!query && (
+          {!query && !ARCADE && (
             <li className="song-item add">
               <button type="button" className="song-row" data-autofocus={shown.length ? undefined : ''} onClick={onAdd}>
                 <span className="cover add-cover" aria-hidden>

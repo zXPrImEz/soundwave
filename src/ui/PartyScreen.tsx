@@ -71,6 +71,7 @@ import {
   type SongResults,
 } from '../net/protocol';
 import type { SongMeta } from '../storage/db';
+import { ARCADE } from '../app/arcade';
 import { Hint, keyName, useActions, useHints, type Action } from './actions';
 import { Calibration } from './Calibration';
 import { Cover } from './Cover';
@@ -442,10 +443,13 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
                   {info.online} online
                 </span>
               </span>
-              <button type="button" className="btn small quiet" onClick={() => setChanging(true)}>
-                <Pencil strokeWidth={ICON_STROKE} aria-hidden />
-                Change
-              </button>
+              {/* An arcade plays on its one server (src/app/arcade.ts). */}
+              {!ARCADE && (
+                <button type="button" className="btn small quiet" onClick={() => setChanging(true)}>
+                  <Pencil strokeWidth={ICON_STROKE} aria-hidden />
+                  Change
+                </button>
+              )}
             </div>
             {step === 'checking' ? (
               <p className="connect-wait">
@@ -467,19 +471,25 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
               </>
             ) : (
               <>
-                <h2 className="connect-title">Join {info.name}</h2>
+                <h2 className="connect-title">{ARCADE ? `Play on ${info.name}` : `Join ${info.name}`}</h2>
                 <p className="hint connect-note">
-                  {s.invite && code.trim() === s.invite
-                    ? 'Your invite is filled in below: it lets you in. '
-                    : {
-                        public: 'Anyone can join. ',
-                        password: 'Joining needs the server’s password, or an invite. ',
-                        invite: 'Joining needs an invite from someone on it. ',
-                      }[info.mode]}
-                  No password of your own: this game’s identity signs you in, here and on every server.
+                  {ARCADE ? (
+                    'Pick a nickname for the leaderboards. That is all.'
+                  ) : (
+                    <>
+                      {s.invite && code.trim() === s.invite
+                        ? 'Your invite is filled in below: it lets you in. '
+                        : {
+                            public: 'Anyone can join. ',
+                            password: 'Joining needs the server’s password, or an invite. ',
+                            invite: 'Joining needs an invite from someone on it. ',
+                          }[info.mode]}
+                      No password of your own: this game’s identity signs you in, here and on every server.
+                    </>
+                  )}
                 </p>
                 <label className="meta-field">
-                  <span className="dim">Your name here</span>
+                  <span className="dim">{ARCADE ? 'Your nickname' : 'Your name here'}</span>
                   <span className="connect-input" data-ring-box>
                     <UserRound strokeWidth={ICON_STROKE} aria-hidden />
                     <input
@@ -501,21 +511,26 @@ function Connect({ s, onBack }: { s: OnlineState; settings: Settings; onBack(): 
                     </span>
                   </label>
                 )}
-                <label className="meta-field">
-                  <span className="dim">{mode === 'invite' ? 'Your invite link or code' : 'An invite link or code (if you have one)'}</span>
-                  <span className="connect-input" data-ring-box>
-                    <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
-                    <input value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} />
-                  </span>
-                  <span className="dim">Setting up this server? Enter the set-up code it printed.</span>
-                </label>
+                {/* An arcade's invite comes with its link: a guest never needs to see it. */}
+                {!(ARCADE && code.trim()) && (
+                  <label className="meta-field">
+                    <span className="dim">
+                      {mode === 'invite' ? 'Your invite link or code' : 'An invite link or code (if you have one)'}
+                    </span>
+                    <span className="connect-input" data-ring-box>
+                      <LinkIcon strokeWidth={ICON_STROKE} aria-hidden />
+                      <input value={code} onChange={(e) => setCode(e.target.value)} spellCheck={false} />
+                    </span>
+                    {!ARCADE && <span className="dim">Setting up this server? Enter the set-up code it printed.</span>}
+                  </label>
+                )}
                 <button type="submit" className="btn primary wide connect-go" disabled={!!busy || name.trim().length < 2 || needsCode}>
                   {busy === 'account' ? (
                     <LoaderCircle className="spin" strokeWidth={ICON_STROKE} aria-hidden />
                   ) : (
                     <LogIn strokeWidth={ICON_STROKE} aria-hidden />
                   )}
-                  {busy === 'account' ? 'One moment…' : 'Join'}
+                  {busy === 'account' ? 'One moment…' : ARCADE ? 'Play' : 'Join'}
                 </button>
               </>
             )}

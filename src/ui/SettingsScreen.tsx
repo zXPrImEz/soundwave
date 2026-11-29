@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { ARCADE } from '../app/arcade';
 import { stemModel, type ModelStatus } from '../analysis/separation/model';
 import type { AnalysisDevice } from '../analysis/separation/support';
 import { allowOutputList, canPickOutput, listOutputs, type OutputList } from '../audio/output';
@@ -1817,7 +1818,7 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
     set: (v) => change(v === 'on'),
   });
   const where = o.info?.name ?? o.server?.replace(/^https?:\/\//, '');
-  return [
+  const groups: Section[] = [
     {
       title: 'Your server',
       rows: [
@@ -1825,7 +1826,9 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
           kind: 'info',
           id: 'serverInfo',
           label: signedIn ? `Signed in as ${o.account!.name}` : 'Not signed in',
-          help: 'The Soundwave server you play on. Connect, sign out or switch servers on the main menu’s Online tab.',
+          help: ARCADE
+            ? 'The server this arcade plays on: its songs, and the leaderboards your scores go to.'
+            : 'The Soundwave server you play on. Connect, sign out or switch servers on the main menu’s Online tab.',
           body: signedIn
             ? `On ${where}${o.status === 'online' ? '' : ', connecting…'}`
             : o.server
@@ -1949,4 +1952,19 @@ function onlineSections(s: Settings, set: (patch: Partial<Settings>) => void, c:
       ],
     },
   ];
+  // An arcade's guest plays the server's songs by streaming, alone, without an identity to keep (src/app/arcade.ts).
+  if (!ARCADE) return groups;
+  return groups.map((g) => ({ ...g, rows: g.rows.filter((r) => !ARCADE_HIDDEN.has(r.id)) })).filter((g) => g.rows.length > 0);
 }
+
+/** Settings an arcade's guest has no use for: keeping an identity, downloading or sharing songs, parties, Discord. */
+const ARCADE_HIDDEN = new Set([
+  'identityInfo',
+  'identityName',
+  'identityExport',
+  'identityImport',
+  'serverSongs',
+  'shareLibrary',
+  'shareSongs',
+  'discordJoin',
+]);
