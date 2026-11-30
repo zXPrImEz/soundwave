@@ -591,7 +591,7 @@ export function LibraryScreen({
             </li>
           )}
           {server &&
-            serverShown.map((x) => {
+            serverShown.map((x, i) => {
               const coming = server.coming[x.id];
               const slot = setlist.indexOf(x.id);
               const full = setlist.length >= SET_MAX && slot < 0;
@@ -606,6 +606,8 @@ export function LibraryScreen({
                   <button
                     type="button"
                     className="song-row"
+                    // With no songs of the player's own (always, in an arcade), the screen starts on the server's first.
+                    data-autofocus={!shown.length && i === 0 ? '' : undefined}
                     aria-pressed={server.stream ? slot >= 0 : undefined}
                     aria-label={`${x.title} by ${x.artist}, on the server${x.by ? `, shared by ${x.by}` : ''}. ${
                       coming ? `${Math.round(coming.progress * 100)}% here. ` : ''
