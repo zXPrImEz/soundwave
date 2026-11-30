@@ -345,14 +345,19 @@ export function LibraryScreen({
       disabled: !current && !selecting,
       run: () => openMenu(),
     },
-    {
-      id: 'select',
-      label: isSelected ? 'Deselect' : 'Select',
-      icon: CheckSquare,
-      ...keysOf('lists.select'),
-      disabled: !current,
-      run: () => current && pick(current.id),
-    },
+    // An arcade plays one song at a time, picked by pressing it: no selecting, no setlist to ready.
+    ...(ARCADE
+      ? []
+      : [
+          {
+            id: 'select',
+            label: isSelected ? 'Deselect' : 'Select',
+            icon: CheckSquare,
+            ...keysOf('lists.select'),
+            disabled: !current,
+            run: () => current && pick(current.id),
+          },
+        ]),
     {
       id: 'delete',
       label: selecting ? `Remove ${selected.size}` : 'Remove',
@@ -367,20 +372,24 @@ export function LibraryScreen({
     { id: 'sort', label: 'Sort', icon: ArrowUpDown, ...keysOf('library.sort'), bar: false, run: cycleSort },
     // An arcade plays its server's songs only (src/app/arcade.ts).
     ...(ARCADE ? [] : [{ id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd }]),
-    {
-      id: 'ready',
-      label:
-        gathering !== null && gathering !== undefined
-          ? `Getting the songs… ${Math.round(gathering * 100)}%`
-          : forParty
-            ? 'Back to the party'
-            : 'Ready up',
-      icon: Play,
-      ...keysOf('library.ready'),
-      primary: true,
-      disabled: picked.length === 0 || (gathering !== null && gathering !== undefined),
-      run: onReady,
-    },
+    ...(ARCADE
+      ? []
+      : [
+          {
+            id: 'ready',
+            label:
+              gathering !== null && gathering !== undefined
+                ? `Getting the songs… ${Math.round(gathering * 100)}%`
+                : forParty
+                  ? 'Back to the party'
+                  : 'Ready up',
+            icon: Play,
+            ...keysOf('library.ready'),
+            primary: true,
+            disabled: picked.length === 0 || (gathering !== null && gathering !== undefined),
+            run: onReady,
+          },
+        ]),
   ]);
 
   const sortLabel = SORTS.find(([id]) => id === sort)![1];
@@ -576,7 +585,9 @@ export function LibraryScreen({
             <li className="song-list-head" aria-hidden>
               <Cloud strokeWidth={ICON_STROKE} />
               On {server.name} · {serverShown.length} {serverShown.length === 1 ? 'song' : 'songs'}
-              <span className="dim">{server.stream ? 'Press one to stream it into your setlist' : 'Press one to download it'}</span>
+              <span className="dim">
+                {ARCADE ? 'Press one to play it' : server.stream ? 'Press one to stream it into your setlist' : 'Press one to download it'}
+              </span>
             </li>
           )}
           {server &&
@@ -627,6 +638,8 @@ export function LibraryScreen({
                     <span className="server-song-act">
                       {coming ? (
                         <ProgressRing value={coming.progress} />
+                      ) : ARCADE ? (
+                        <Play strokeWidth={ICON_STROKE} aria-hidden />
                       ) : server.stream && slot >= 0 ? (
                         <Check strokeWidth={ICON_STROKE} aria-hidden />
                       ) : server.stream ? (
@@ -634,7 +647,17 @@ export function LibraryScreen({
                       ) : (
                         <Download strokeWidth={ICON_STROKE} aria-hidden />
                       )}
-                      {!server.stream ? (coming ? 'Downloading' : 'Download') : slot >= 0 ? `In set · ${slot + 1}` : 'Add'}
+                      {ARCADE
+                        ? coming
+                          ? 'Loading'
+                          : 'Play'
+                        : !server.stream
+                          ? coming
+                            ? 'Downloading'
+                            : 'Download'
+                          : slot >= 0
+                            ? `In set · ${slot + 1}`
+                            : 'Add'}
                     </span>
                   </button>
                 </li>
@@ -644,57 +667,59 @@ export function LibraryScreen({
 
         <aside className="side" aria-label="Setlist">
           {current && <NowCard song={current} status={status[current.id] ?? { state: 'idle' }} scores={scores} />}
-          <section className="setlist" data-nav-group="setlist">
-            <header className="setlist-head">
-              <h2 className="panel-title">Setlist</h2>
-              <p className="setlist-count" role="status">
-                {picked.length} of {SET_MAX}
-                {setTime && ` · ${setTime}`}
-              </p>
-            </header>
-            <ol className="slots">
-              {Array.from({ length: SET_MAX }, (_, i) => {
-                const s = picked[i];
-                return (
-                  <li key={s ? s.id : `empty-${i}`}>
-                    {s ? (
-                      <button
-                        type="button"
-                        className="slot filled"
-                        data-sfx="back"
-                        aria-label={`Remove ${s.title} from the setlist`}
-                        onClick={() => onToggle(s)}
-                      >
-                        <span className="slot-num" aria-hidden>
-                          {i + 1}
-                        </span>
-                        <Cover blob={s.cover} title={s.title} />
-                        <span className="song-text">
-                          <span className="song-title">{s.title}</span>
-                          <span className="song-artist">{s.artist}</span>
-                        </span>
-                        {/* A song still coming from the server shows how far, where its remove mark goes. */}
-                        {server?.coming[s.id] ? (
-                          <span className="slot-x">
-                            <ProgressRing value={server.coming[s.id].progress} />
+          {!ARCADE && (
+            <section className="setlist" data-nav-group="setlist">
+              <header className="setlist-head">
+                <h2 className="panel-title">Setlist</h2>
+                <p className="setlist-count" role="status">
+                  {picked.length} of {SET_MAX}
+                  {setTime && ` · ${setTime}`}
+                </p>
+              </header>
+              <ol className="slots">
+                {Array.from({ length: SET_MAX }, (_, i) => {
+                  const s = picked[i];
+                  return (
+                    <li key={s ? s.id : `empty-${i}`}>
+                      {s ? (
+                        <button
+                          type="button"
+                          className="slot filled"
+                          data-sfx="back"
+                          aria-label={`Remove ${s.title} from the setlist`}
+                          onClick={() => onToggle(s)}
+                        >
+                          <span className="slot-num" aria-hidden>
+                            {i + 1}
                           </span>
-                        ) : (
-                          <X className="slot-x" strokeWidth={ICON_STROKE} aria-hidden />
-                        )}
-                      </button>
-                    ) : (
-                      <div className="slot empty">
-                        <span className="slot-num" aria-hidden>
-                          {i + 1}
-                        </span>
-                        <span className="slot-blank">{i === picked.length ? 'Pick a song' : 'Empty'}</span>
-                      </div>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
+                          <Cover blob={s.cover} title={s.title} />
+                          <span className="song-text">
+                            <span className="song-title">{s.title}</span>
+                            <span className="song-artist">{s.artist}</span>
+                          </span>
+                          {/* A song still coming from the server shows how far, where its remove mark goes. */}
+                          {server?.coming[s.id] ? (
+                            <span className="slot-x">
+                              <ProgressRing value={server.coming[s.id].progress} />
+                            </span>
+                          ) : (
+                            <X className="slot-x" strokeWidth={ICON_STROKE} aria-hidden />
+                          )}
+                        </button>
+                      ) : (
+                        <div className="slot empty">
+                          <span className="slot-num" aria-hidden>
+                            {i + 1}
+                          </span>
+                          <span className="slot-blank">{i === picked.length ? 'Pick a song' : 'Empty'}</span>
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+          )}
         </aside>
       </div>
       {menu && (

@@ -7,6 +7,7 @@
 import { ArrowLeft, ChevronLeft, ChevronRight, Crown, Eye, Share2, Trash2, Trophy } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { analysisManager } from '../analysis/manager';
+import { ARCADE } from '../app/arcade';
 import { playSfx } from '../audio/sfx';
 import { DIFFICULTIES, PARTS, type Difficulty, type Part } from '../chart/types';
 import type { Settings } from '../game/settings';
@@ -108,14 +109,19 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
       bar: false,
       run: () => setWeek((w) => !w),
     },
-    {
-      id: 'boards-replays',
-      label: view === 'songs' ? 'Shared replays' : 'Song boards',
-      icon: Share2,
-      ...keysOf('boards.replays'),
-      bar: false,
-      run: () => setView((v) => (v === 'songs' ? 'shared' : 'songs')),
-    },
+    // An arcade shows its songs' boards only: guests share no replays.
+    ...(ARCADE
+      ? []
+      : [
+          {
+            id: 'boards-replays',
+            label: view === 'songs' ? 'Shared replays' : 'Song boards',
+            icon: Share2,
+            ...keysOf('boards.replays'),
+            bar: false,
+            run: () => setView((v) => (v === 'songs' ? 'shared' : 'songs')),
+          },
+        ]),
   ]);
 
   const partRow = useSlide<HTMLDivElement>(shown.part);
@@ -170,16 +176,17 @@ export function BoardsScreen({ library, playable, setlist, pick, thin, settings,
       )}
       <div className="boards-layout">
         <aside className="boards-side" data-nav-group="boards-side">
-          {pair(
-            'Show',
-            'boards.replays',
-            view,
-            [
-              ['songs', 'Song boards'],
-              ['shared', 'Shared replays'],
-            ],
-            setView,
-          )}
+          {!ARCADE &&
+            pair(
+              'Show',
+              'boards.replays',
+              view,
+              [
+                ['songs', 'Song boards'],
+                ['shared', 'Shared replays'],
+              ],
+              setView,
+            )}
           {view === 'songs' ? (
             songs.length ? (
               <>
@@ -402,7 +409,12 @@ function SongBoard({
       setNone(false);
     }
     void (async () => {
-      const chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
+      let chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
+      // An arcade guest has the server's songs only: one not here yet is brought once, for its charts.
+      if (!chart && ARCADE && !serverSongs.snapshot().held[song.id]) {
+        await serverSongs.ensure([song.id]).catch(() => {});
+        chart = await analysisManager.chart(song.id, pick.part, pick.difficulty).catch(() => undefined);
+      }
       if (!live) return;
       if (!chart || !chart.notes.length) return setNone(true);
       try {
@@ -453,19 +465,21 @@ function SongBoard({
           <span className="dim">
             Your best: rank {mine.rank}, {mine.score.toLocaleString()}
           </span>
-          <button
-            type="button"
-            className="btn small"
-            onClick={() =>
-              void online.share(mine.scoreId, !mine.shared).then(
-                () => setVersion((v) => v + 1),
-                (e) => onProblem((e as Error).message),
-              )
-            }
-          >
-            <Share2 strokeWidth={ICON_STROKE} aria-hidden />
-            {mine.shared ? 'Stop sharing my run' : 'Share my run'}
-          </button>
+          {!ARCADE && (
+            <button
+              type="button"
+              className="btn small"
+              onClick={() =>
+                void online.share(mine.scoreId, !mine.shared).then(
+                  () => setVersion((v) => v + 1),
+                  (e) => onProblem((e as Error).message),
+                )
+              }
+            >
+              <Share2 strokeWidth={ICON_STROKE} aria-hidden />
+              {mine.shared ? 'Stop sharing my run' : 'Share my run'}
+            </button>
+          )}
         </div>
       )}
       {removing && (

@@ -1441,6 +1441,12 @@ export function App() {
    */
   const playServerSong = async (song: SharedSong) => {
     try {
+      if (ARCADE) {
+        // An arcade plays one song at a time: pressing it picks it and goes on to Ready up.
+        setSetlist([song.id]);
+        setlistRef.current = [song.id];
+        return readyFromLibrary();
+      }
       if (setlistRef.current.includes(song.id)) return setSetlist(setlistRef.current.filter((id) => id !== song.id));
       if (settingsRef.current.serverSongs === 'download' && !ARCADE) {
         const got = await importFiles([await serverSongs.download(song)]);
@@ -2040,8 +2046,8 @@ export function App() {
     } else if (view.name === 'boards') {
       screen = (
         <BoardsScreen
-          library={songs}
-          playable={(id) => canPlay(analysisStatus[id])}
+          library={ARCADE ? server.list.map(sharedMeta) : songs}
+          playable={(id) => !!ARCADE || canPlay(analysisStatus[id])}
           setlist={setSongs_}
           pick={pick}
           thin={thin}
