@@ -801,6 +801,8 @@ export function App() {
   const toggle = (song: SongMeta) => {
     if (!setlist.includes(song.id) && !playable(song.id))
       return notify.warning('No notes were found in this song, so it cannot go in a set.');
+    // An arcade plays one song at a time: the song pressed is the one picked.
+    if (ARCADE) return setSetlist([song.id]);
     if (!setlist.includes(song.id) && setlist.length >= SET_MAX)
       return notify.warning(`The setlist holds ${SET_MAX} songs. Take one out to add another.`);
     setSetlist(toggleSong(setlist, song.id));
@@ -1442,10 +1444,9 @@ export function App() {
   const playServerSong = async (song: SharedSong) => {
     try {
       if (ARCADE) {
-        // An arcade plays one song at a time: pressing it picks it and goes on to Ready up.
-        setSetlist([song.id]);
-        setlistRef.current = [song.id];
-        return readyFromLibrary();
+        // An arcade plays one song at a time: pressing one picks it in place of the last; Play starts it.
+        if (setlistRef.current.length === 1 && setlistRef.current[0] === song.id) return;
+        setlistRef.current = [];
       }
       if (setlistRef.current.includes(song.id)) return setSetlist(setlistRef.current.filter((id) => id !== song.id));
       if (settingsRef.current.serverSongs === 'download' && !ARCADE) {

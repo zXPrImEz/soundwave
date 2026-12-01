@@ -372,24 +372,22 @@ export function LibraryScreen({
     { id: 'sort', label: 'Sort', icon: ArrowUpDown, ...keysOf('library.sort'), bar: false, run: cycleSort },
     // An arcade plays its server's songs only (src/app/arcade.ts).
     ...(ARCADE ? [] : [{ id: 'add', label: 'Add songs', icon: Upload, ...keysOf('library.add'), bar: false, run: onAdd }]),
-    ...(ARCADE
-      ? []
-      : [
-          {
-            id: 'ready',
-            label:
-              gathering !== null && gathering !== undefined
-                ? `Getting the songs… ${Math.round(gathering * 100)}%`
-                : forParty
-                  ? 'Back to the party'
-                  : 'Ready up',
-            icon: Play,
-            ...keysOf('library.ready'),
-            primary: true,
-            disabled: picked.length === 0 || (gathering !== null && gathering !== undefined),
-            run: onReady,
-          },
-        ]),
+    {
+      id: 'ready',
+      label:
+        gathering !== null && gathering !== undefined
+          ? `Getting the song… ${Math.round(gathering * 100)}%`
+          : ARCADE
+            ? 'Play'
+            : forParty
+              ? 'Back to the party'
+              : 'Ready up',
+      icon: Play,
+      ...keysOf('library.ready'),
+      primary: true,
+      disabled: picked.length === 0 || (gathering !== null && gathering !== undefined),
+      run: onReady,
+    },
   ]);
 
   const sortLabel = SORTS.find(([id]) => id === sort)![1];
@@ -586,7 +584,11 @@ export function LibraryScreen({
               <Cloud strokeWidth={ICON_STROKE} />
               On {server.name} · {serverShown.length} {serverShown.length === 1 ? 'song' : 'songs'}
               <span className="dim">
-                {ARCADE ? 'Press one to play it' : server.stream ? 'Press one to stream it into your setlist' : 'Press one to download it'}
+                {ARCADE
+                  ? 'Pick one, then press Play'
+                  : server.stream
+                    ? 'Press one to stream it into your setlist'
+                    : 'Press one to download it'}
               </span>
             </li>
           )}
@@ -640,8 +642,6 @@ export function LibraryScreen({
                     <span className="server-song-act">
                       {coming ? (
                         <ProgressRing value={coming.progress} />
-                      ) : ARCADE ? (
-                        <Play strokeWidth={ICON_STROKE} aria-hidden />
                       ) : server.stream && slot >= 0 ? (
                         <Check strokeWidth={ICON_STROKE} aria-hidden />
                       ) : server.stream ? (
@@ -652,7 +652,9 @@ export function LibraryScreen({
                       {ARCADE
                         ? coming
                           ? 'Loading'
-                          : 'Play'
+                          : slot >= 0
+                            ? 'Picked'
+                            : 'Pick'
                         : !server.stream
                           ? coming
                             ? 'Downloading'
